@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gyeol 프로토타입</title>
+<link href="assets/fonts/noto-sans-kr.css" rel="stylesheet">
+<style>
+/* VOICE: 조용한 전시 벽면. 결의 다섯 성격을 고르고 그 성격의 설명서를 펼쳐 보는 화면
+   IDEA: 견본 버튼을 누르면 옆으로 말풍선 설명서가 열리고, 휴대폰은 한 걸음 비켜선다
+   PICTURE: 오른쪽 아이폰 속에서 실제로 눌러 보는 결 앱
+   COLOUR and TYPE: 흰 바탕, 성격별 키 컬러는 빛과 칩으로만. 버튼과 말풍선 Pretendard, 브랜드 성격 라벨 Noto Sans KR
+   LAYOUT: 피그마 기획안(1920x1080) 좌표 그대로, 화면 크기에 맞춰 통째로 확대/축소 */
+@font-face{font-family:"Pretendard";src:url("assets/pretendard-subset.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+body{font-family:"Noto Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif;color:#000;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;width:1920px;height:1080px;transform-origin:0 0;left:0;top:0}
+.abs{position:absolute}
+#logo .mark{position:absolute;left:46px;top:60px;width:92px}
+#logo .word{position:absolute;left:42px;top:106px;width:100px}
+#logo svg{display:block;width:100%;height:auto}
+#group-label{left:40px;top:283px;font:300 15px/21px "Noto Sans KR",sans-serif}
+
+/* 버전 버튼 */
+.ver{position:absolute;left:41px;width:253px;height:58px;padding:0 0 0 26px;border:0;background:none;cursor:pointer;color:#000;text-align:left;
+  transition:transform .2s ease,color .25s ease}
+.ver:hover{transform:translateY(-2px)}
+/* 키보드 초점 표시: 사각형 외곽선 대신 버튼 모양 그대로 바깥에 3px 테두리 */
+.ver:focus-visible{outline:none}
+.ver .deco .ring{opacity:0;transition:opacity .15s ease}
+.ver:focus-visible .deco .ring{opacity:1}
+/* 버튼 면: 흰색 60% + 피그마 유리 효과(흐림 4)만. 그림자는 아래 SVG에서 도형 바깥에만 그려 면 안으로 비치지 않게 (피그마 '도형 뒤 그림자 숨김'과 같게) */
+.ver .shape{position:absolute;inset:0;background:rgba(255,255,255,.6);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);transition:background .25s ease}
+.ver .deco{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.ver .shape.blur2{background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.ver .shape.blur2 i{position:absolute;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ver .deco .fill{fill:rgba(255,255,255,.6);transition:fill .25s ease}
+.ver.v-o[aria-pressed=true] .deco .fill{fill:rgba(105,20,60,.9)}
+.ver.v-c[aria-pressed=true] .deco .fill{fill:rgba(55,75,205,.9)}
+.ver .deco .on{opacity:0;transition:opacity .25s ease}.ver .deco .off{transition:opacity .25s ease}
+.ver[aria-pressed=true] .deco .on{opacity:1}.ver[aria-pressed=true] .deco .off{opacity:0}
+.ver .lbl{position:relative;display:flex;align-items:flex-end;gap:10px;height:100%;padding-bottom:17px;font-family:"Pretendard",sans-serif}
+.ver b{font-weight:500;font-size:20px;line-height:24px}
+.ver small{font-weight:300;font-size:14px;line-height:17px}
+.ver[aria-pressed=true]{color:#fff}
+.ver[aria-pressed=true] .shape{background:var(--fill)}
+.v-b{top:195px;--key:#181818;--fill:rgba(24,24,24,.9);--glow:rgba(24,24,24,.20);--tint:rgba(24,24,24,.14);--glow-on:rgba(24,24,24,.45);--glow-on2:rgba(24,24,24,.25)}
+.v-s{top:320px;--key:#5e5e5e;--fill:rgba(94,94,94,.9);--glow:rgba(94,94,94,.35);--tint:rgba(94,94,94,.14);--glow-on:rgba(94,94,94,.45);--glow-on2:rgba(94,94,94,.25)}
+.v-e{top:398px;--key:#f89313;--fill:rgba(248,147,19,.9);--glow:rgba(248,147,19,.40);--tint:rgba(248,147,19,.14);--glow-on:rgba(248,147,19,.45);--glow-on2:rgba(248,147,19,.25)}
+.v-o{top:476px;--key:#69143c;--fill:rgba(105,20,60,.9);--glow:rgba(105,20,60,.38);--tint:rgba(105,20,60,.14);--glow-on:rgba(105,20,60,.45);--glow-on2:rgba(105,20,60,.25)}
+.v-c{top:558px;--key:#374bcd;--fill:rgba(55,75,205,.9);--glow:rgba(59,74,198,.38);--tint:rgba(59,74,198,.14);--glow-on:rgba(59,74,198,.45);--glow-on2:rgba(55,75,205,.25)}
+.v-b .shape{border-radius:3px}.v-s .shape{border-radius:10px}.v-e .shape{border-radius:30px}
+.scoop{-webkit-mask:radial-gradient(var(--r) at 0 0,#0000 98%,#000) top left,radial-gradient(var(--r) at 100% 0,#0000 98%,#000) top right,radial-gradient(var(--r) at 0 100%,#0000 98%,#000) bottom left,radial-gradient(var(--r) at 100% 100%,#0000 98%,#000) bottom right;-webkit-mask-size:51% 51%;-webkit-mask-repeat:no-repeat;
+  mask:radial-gradient(var(--r) at 0 0,#0000 98%,#000) top left,radial-gradient(var(--r) at 100% 0,#0000 98%,#000) top right,radial-gradient(var(--r) at 0 100%,#0000 98%,#000) bottom left,radial-gradient(var(--r) at 100% 100%,#0000 98%,#000) bottom right;mask-size:51% 51%;mask-repeat:no-repeat}
+.cham{clip-path:polygon(var(--r) 0,calc(100% - var(--r)) 0,100% var(--r),100% calc(100% - var(--r)),calc(100% - var(--r)) 100%,var(--r) 100%,0 calc(100% - var(--r)),0 var(--r))}
+.v-o .shape{--r:12px}.v-c .shape{--r:7.5px}
+
+/* 말풍선 설명 */
+#bubble{position:absolute;left:316px;top:198px;width:457px;height:768px;opacity:0;visibility:hidden;transform:translateX(-10px);transition:opacity .3s ease,transform .35s ease,visibility 0s linear .35s}
+#bubble.open{opacity:1;visibility:visible;transform:none;transition:opacity .3s ease,transform .35s ease,visibility 0s}
+.pc{position:absolute}
+#bubble .bg{position:absolute;inset:0}
+#bubble .deco{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.ttl{left:46px;top:31px;font:700 24px/34px "Pretendard",sans-serif;margin:0;letter-spacing:0}
+.lab{font:100 14px/21px "Pretendard",sans-serif;color:#000;white-space:nowrap}
+.close{position:absolute;left:401px;top:28px;width:32px;height:32px;border:0;background:none;cursor:pointer;padding:0;display:grid;place-items:center}
+.close:focus-visible,.info:focus-visible,.tip .x:focus-visible{outline:2px solid #181818;outline-offset:1px;border-radius:4px}
+.aak-h{display:flex;align-items:center;gap:5px;height:21px}
+.info{position:relative;width:18px;height:18px;margin:0 -5px 0 1.5px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+.info svg{display:block;fill:none;stroke:rgba(0,0,0,.55);stroke-width:.75;stroke-linecap:round;transition:stroke .2s ease}
+.info svg .dot{stroke-width:1}
+.info:hover svg{stroke:#181818}
+.info[aria-expanded=true] svg{opacity:0}
+.note{font:400 16px/21px "Pretendard",sans-serif;color:rgba(0,0,0,.5);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;width:377px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:4px;padding:var(--cpy,4px) var(--cpx,11px);font:500 16px/21px "Pretendard",sans-serif;color:#181818;white-space:nowrap;filter:drop-shadow(0 0 4px var(--cg))}
+.chip::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.72);box-shadow:inset 0 1px 4px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.4);border-radius:var(--cr,3px);z-index:-1}
+.chip em{font:400 14px/21px "Pretendard",sans-serif;font-style:normal;color:var(--cc)}
+.chip,.sbtn{isolation:isolate}
+.chip::before{transition:background .2s ease,box-shadow .2s ease}
+.chip em{transition:color .2s ease}
+.chip.hv{cursor:default;transition:color .2s ease}
+.chip.hv:hover{color:#fff}
+.chip.hv:hover::before{background:var(--hk);box-shadow:inset 0 1px 3px rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.2)}
+.chip.hv:hover em{color:rgba(255,255,255,.8)}
+/* Aaker 칩: 오토 레이아웃처럼 원문으로 바뀌며 넓어지고, 같은 줄의 뒤 칩은 옆으로 밀림. 말풍선 끝에서는 스며들듯 사라짐 */
+.akrows{display:block}
+.akrow{display:flex;flex-wrap:nowrap;gap:8px;width:413px;box-sizing:border-box;margin:-8px 0 -8px -8px;padding:8px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab;--fl:0px;--fr:0px;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%)}
+.akrow::-webkit-scrollbar{display:none}
+.akrow.drag{cursor:grabbing}
+.chip.ak{flex:none;cursor:default;outline:none;width:var(--wk);height:calc(21px + 2 * var(--cpy,4px));padding:0;transition:width .35s cubic-bezier(.4,0,.2,1),color .2s ease}
+.chip.ak .ko,.chip.ak .en{position:absolute;left:var(--cpx,11px);top:var(--cpy,4px);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:opacity .2s ease}
+.chip.ak .en{opacity:0}
+.chip.ak:hover,.chip.ak:focus-visible{width:var(--we);color:#fff}
+.chip.ak:hover::before,.chip.ak:focus-visible::before{background:var(--hk);box-shadow:inset 0 1px 3px rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.2)}
+.chip.ak:hover em,.chip.ak:focus-visible em{color:rgba(255,255,255,.8)}
+.chip.ak:hover .en,.chip.ak:focus-visible .en{opacity:1}
+.chip.ak:hover .ko,.chip.ak:focus-visible .ko{opacity:0}
+.sbtn{position:relative;display:inline-block;flex:none;overflow:visible;border:0;padding:0;margin:0;background:none;cursor:pointer;transition:transform .15s ease}
+.sbtn:hover{transform:translateY(-1px)}
+.sbtn:active{transform:scale(.96)}
+.sbtn:focus-visible{outline:2px solid var(--bk);outline-offset:4px}
+.sbtn .f{transition:fill .2s ease}
+.sbtn .bd{transition:opacity .2s ease}
+.sbtn b{transition:color .2s ease}
+.sbtn[aria-pressed=false] .f{fill:rgba(255,255,255,0)}
+.sbtn[aria-pressed=false] b{color:var(--bk)}
+.sbtn[aria-pressed=true] .bd{opacity:0}
+.sbtn[aria-pressed=false] .eg{opacity:0}
+.sbtn svg{position:absolute;left:0;top:0;overflow:visible}
+.sbtn b{position:absolute;left:0;right:0;top:var(--ty,5px);height:21px;display:block;text-align:center;font:500 16px/21px "Pretendard",sans-serif;color:#fff;white-space:nowrap}
+.p-o .chip::before{--r:5px;-webkit-mask:radial-gradient(5px at 0 0,#0000 98%,#000) top left,radial-gradient(5px at 100% 0,#0000 98%,#000) top right,radial-gradient(5px at 0 100%,#0000 98%,#000) bottom left,radial-gradient(5px at 100% 100%,#0000 98%,#000) bottom right;-webkit-mask-size:51% 51%;-webkit-mask-repeat:no-repeat;mask:radial-gradient(5px at 0 0,#0000 98%,#000) top left,radial-gradient(5px at 100% 0,#0000 98%,#000) top right,radial-gradient(5px at 0 100%,#0000 98%,#000) bottom left,radial-gradient(5px at 100% 100%,#0000 98%,#000) bottom right;mask-size:51% 51%;mask-repeat:no-repeat;border-radius:0}
+.p-c .chip::before{clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);border-radius:0}
+.cap{font:300 14px/19px "Pretendard",sans-serif;color:rgba(0,0,0,.6);text-align:center;white-space:nowrap;transform:translateX(-50%)}
+.sw{display:flex;flex-direction:column;gap:7px}
+.sw div{display:flex;align-items:center;gap:8px;height:20px;font:500 16px/20px "Pretendard",sans-serif;color:#181818}
+.sw span{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);flex:none}
+.sw small{font:300 14px/18px "Pretendard",sans-serif;color:rgba(0,0,0,.5);margin-left:2px}
+.ib{display:flex;align-items:center;gap:22px}
+.ib svg{display:block}
+.bcap{font:300 12px/18px "Pretendard",sans-serif;color:rgba(0,0,0,.6);margin-top:5px;white-space:nowrap}
+.row{display:flex;width:377px;height:21px;margin-bottom:12px}
+.row .lab{width:88px;flex:none}
+.row b{font:500 16px/21px "Pretendard",sans-serif;color:#181818}
+
+/* 툴팁 */
+.tip{position:absolute;width:312px;padding:12px 14px;display:none;flex-direction:column;gap:6px;z-index:3;filter:drop-shadow(0 0 6px rgba(24,24,24,.14))}
+.tip.show{display:flex}
+.tip::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:inset 0 1px 4px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.4);border-radius:var(--cr,3px);z-index:-1}
+.tip h4{margin:0;font:500 16px/18px "Pretendard",sans-serif;color:#181818;padding-right:20px}
+.tip p{margin:0;font:400 14px/19px "Pretendard",sans-serif;color:rgba(24,24,24,.85);word-break:keep-all;overflow-wrap:break-word;white-space:normal}
+.tip p .w{white-space:nowrap}
+.tip .x{position:absolute;right:8px;top:9px;width:24px;height:24px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+
+/* 휴대폰 */
+#device{position:absolute;left:934px;top:129px;width:407.8px;height:834px;transition:left .5s cubic-bezier(.42,0,.58,1)}
+#device.shift{left:1157px}
+.alu{position:absolute;left:8.2px;top:5.5px;width:393.3px;height:822.9px;border-radius:68px;background:linear-gradient(150deg,#4b5266 0%,#232836 22%,#1b1f2a 50%,#2c3242 80%,#4a5163 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 0 0 3px #12151d,0 26px 50px -22px rgba(10,14,30,.45),0 6px 16px rgba(0,0,0,.12)}
+.bez{position:absolute;left:15.5px;top:12.7px;width:378.7px;height:808.4px;border-radius:61px;background:#06070a}
+.btn-s{position:absolute;width:4px;border-radius:2px;background:linear-gradient(90deg,#20242f,#3c4254)}
+#screen{position:absolute;left:22px;top:19px;width:366px;height:796px;border-radius:55px;overflow:hidden;clip-path:inset(0 round 55px);background:#000;isolation:isolate}
+#island{position:absolute;left:50%;top:10px;width:110px;height:32px;margin-left:-55px;border-radius:20px;background:#000;z-index:5;pointer-events:none}
+#vp{position:absolute;left:0;top:0;width:402px;height:874px;transform:scale(.910448);transform-origin:0 0}
+.layer{position:absolute;inset:0;background:#fff;will-change:transform,opacity}
+.layer>img{position:absolute;inset:0;width:402px;height:874px;display:block;user-select:none;-webkit-user-drag:none}
+.layer canvas{position:absolute;pointer-events:none}
+.hs{position:absolute;padding:0;margin:0;border:0;background:transparent;cursor:pointer;border-radius:4px;-webkit-tap-highlight-color:transparent}
+.hint .hs{background:rgba(59,130,246,.28);box-shadow:0 0 0 1.5px rgba(59,130,246,.75) inset}
+#restart{position:absolute;left:0;top:846px;width:407.8px;text-align:center;border:0;background:none;font:400 15px/21px "Noto Sans KR",sans-serif;color:#8a8a8a;cursor:pointer;padding:12px;min-height:44px}
+#restart:hover{color:#181818}
+/* 자동 재생 */
+.tapmark{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(40,40,40,.3);box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);pointer-events:none;z-index:50;opacity:0;transform:scale(.7)}
+.tapmark.go{animation:tap .8s ease-out forwards}
+.tapmark.swipe{opacity:1;transform:scale(.9);transition:left .5s cubic-bezier(.4,0,.2,1),top .5s cubic-bezier(.4,0,.2,1)}
+
+@keyframes tap{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(.85)}55%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
+.demotag{position:absolute;left:0;top:846px;width:407.8px;padding:12px;text-align:center;font:400 15px/21px "Noto Sans KR",sans-serif;color:#8a8a8a;pointer-events:none;opacity:0;transition:opacity .4s ease}
+body.demo .demotag{opacity:1}
+body.demo #restart{opacity:0;pointer-events:none}
+#restart{transition:opacity .4s ease,color .2s ease}
+
+#restart:focus-visible{outline:2px solid #181818;outline-offset:2px;border-radius:6px}
+
+/* 움직이는 배경: 움직임은 계속, 성격을 바꾸면 색만 천천히 바뀜 */
+#bgfx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#bgfx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* 모루 유리: 세로 골마다 밝은 반사와 아주 옅은 그늘 */
+#bgfx .reed{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.20) 0,rgba(255,255,255,.07) calc(var(--rw) * .25),rgba(255,255,255,0) calc(var(--rw) * .5),rgba(0,0,0,.016) calc(var(--rw) * .75),rgba(255,255,255,.20) var(--rw))}
+#bgfx.reeded .reed{opacity:1}
+#stage{z-index:1}
+/* 모루 유리 켜고 끄기 */
+#reedSw{left:41px;top:1006px;display:flex;align-items:center;gap:10px;font:300 13px/18px "Noto Sans KR",sans-serif;color:rgba(0,0,0,.6);cursor:pointer;user-select:none}
+#reedSw input{position:absolute;opacity:0;width:1px;height:1px}
+#reedSw .trk{position:relative;width:34px;height:20px;border-radius:10px;background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 0 6px rgba(0,0,0,.06);transition:background .2s ease}
+#reedSw .trk::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s ease}
+#reedSw input:checked + .trk{background:var(--swk,#181818)}
+#reedSw input:checked + .trk::after{transform:translateX(14px)}
+#reedSw input:focus-visible + .trk{outline:2px solid #181818;outline-offset:2px}
+#stage{z-index:1}
+@media (prefers-reduced-motion:reduce){#device,#bubble,.ver{transition:none}}
+</style>
+</head>
+<body>
+<div id="bgfx" data-v="b" aria-hidden="true"><canvas></canvas><div class="reed"></div></div>
+<div id="stage">
+  <div id="logo" aria-label="Gyeol">
+    <svg class="mark" viewBox="0 0 164 48" aria-hidden="true"><path d="M164 47.2227H0V26.9551H157.176V6.82408H0V0H164V33.7792H6.82408V40.3986H164V47.2227Z" fill="#161717"/><path d="M164 13.4434H0V20.2674H164V13.4434Z" fill="#161717"/></svg>
+    <svg class="word" viewBox="0 0 174 63" aria-hidden="true"><path d="M36.5089 15.9001C34.8711 10.0996 30.2989 6.48289 23.0654 6.48289C14.4671 6.48289 7.98418 12.9658 7.98418 25.5221C7.98418 38.0784 14.0576 44.766 22.9972 44.766C29.2753 44.766 36.9865 42.1046 36.9865 32.5509V31.459H24.089V24.8397H44.2201V50.3618H38.1466L37.8054 44.2883C34.7346 48.9969 29.1388 51.2489 22.4512 51.2489C8.25714 51.2489 0 40.7398 0 25.5221C0 10.3044 9.07603 0 23.3384 0C33.9839 0 41.9681 5.86871 44.0153 15.9001H36.5089Z" fill="#161717"/><path d="M51.9995 56.6399H54.7974C58.6189 56.6399 60.2567 56.367 62.0309 51.1124L62.3039 50.2935L49.0652 13.6482H56.9129L65.7842 41.0128L74.4508 13.6482H81.8208L68.855 51.1807C65.8524 59.8472 63.6687 62.3039 55.4116 62.3039H51.9995V56.6399Z" fill="#161717"/><path d="M118.193 39.5798C116.487 45.6532 111.028 51.2489 101.679 51.2489C89.805 51.2489 83.3904 42.5823 83.3904 31.9368C83.3904 20.5406 91.0334 12.9658 101.474 12.9658C112.802 12.9658 119.422 22.2466 118.671 34.1887H90.6922C91.3746 40.9446 95.6737 45.1755 101.406 45.1755C106.524 45.1755 109.527 43.06 111.028 39.5798H118.193ZM111.301 28.593C111.096 23.1337 107.275 18.7663 101.406 18.7663C95.8785 18.7663 91.784 21.6324 90.8286 28.593H111.301Z" fill="#161717"/><path d="M141.327 51.2489C132.66 51.2489 123.516 45.3802 123.516 32.1415C123.516 18.9028 132.66 12.9658 141.327 12.9658C149.993 12.9658 159.206 18.8345 159.206 32.1415C159.206 45.4485 150.062 51.2489 141.327 51.2489ZM151.699 32.1415C151.699 22.9972 146.718 18.971 141.327 18.971C135.936 18.971 131.022 22.8607 131.022 32.1415C131.022 41.4223 136.004 45.2437 141.327 45.2437C146.65 45.2437 151.699 41.0811 151.699 32.1415Z" fill="#161717"/><path d="M166.303 50.3618V0.887207H173.4V50.3618H166.303Z" fill="#161717"/></svg>
+  </div>
+
+  <button class="ver v-b" data-v="b" aria-pressed="true" aria-controls="bubble"><span class="shape"></span><span class="lbl"><b>기본</b><small>Basic</small></span></button>
+  <div id="group-label" class="abs">브랜드 성격</div>
+  <button class="ver v-s" data-v="s" aria-pressed="false" aria-controls="bubble"><span class="shape"></span><span class="lbl"><b>진실함</b><small>Sincerity</small></span></button>
+  <button class="ver v-e" data-v="e" aria-pressed="false" aria-controls="bubble"><span class="shape"></span><span class="lbl"><b>활달함</b><small>Excitement</small></span></button>
+  <button class="ver v-o" data-v="o" aria-pressed="false" aria-controls="bubble"><span class="shape scoop"></span><span class="lbl"><b>세련됨</b><small>Sophistication</small></span></button>
+  <button class="ver v-c" data-v="c" aria-pressed="false" aria-controls="bubble"><span class="shape cham"></span><span class="lbl"><b>유능함</b><small>Competence</small></span></button>
+
+  <label id="reedSw" class="abs"><input type="checkbox" id="reedChk" checked><span class="trk"></span><span>모루 유리 효과</span></label>
+  <section id="bubble" role="dialog" aria-modal="false" aria-labelledby="bubble-title"></section>
+
+  <div id="device">
+    <div class="alu"></div>
+    <span class="btn-s" style="left:5.5px;top:174px;height:38px"></span>
+    <span class="btn-s" style="left:5.5px;top:236px;height:60px"></span>
+    <span class="btn-s" style="left:5.5px;top:319px;height:60px"></span>
+    <span class="btn-s" style="left:401.5px;top:258px;height:96px"></span>
+    <div class="bez"></div>
+    <div id="screen"><div id="island"></div><div id="vp" aria-label="결 앱 프로토타입"></div></div>
+    <button id="restart" type="button">처음부터 다시 보기</button>
+  </div>
+</div>
+
+<script src="panels.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const HASH = { b: 'basic', s: 'sincerity', e: 'excitement', o: 'sophistication', c: 'competence' };
+const EASE = { i: 'cubic-bezier(.42,0,1,1)', o: 'cubic-bezier(0,0,.58,1)', io: 'cubic-bezier(.42,0,.58,1)', l: 'linear', '': 'ease' };
+const W = 402, H = 874, BX = 336, BY = 198;
+const stage = document.getElementById('stage');
+const vp = document.getElementById('vp');
+const bubble = document.getElementById('bubble');
+const device = document.getElementById('device');
+let DATA = null, ver = 'b', cur = -1, layer = null, busy = false, timers = [], hintT = 0, open = false;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `scale(${s})`;
+  stage.style.left = Math.max(0, (innerWidth - 1920 * s) / 2) + 'px';
+  stage.style.top = Math.max(0, (innerHeight - 1080 * s) / 2) + 'px';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- 말풍선 ---------- */
+const CHIP_R = { b: '3px', s: '6px', e: '100px', o: '0', c: '0' };
+const TIP_R = { b: '3px', s: '6px', e: '14px', o: '3px', c: '3px' };
+const X_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M.5.5l11 11M11.5.5l-11 11" stroke="#000" stroke-width="1"/></svg>';
+const X_SMALL = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M.4.4l9.2 9.2M9.6.4L.4 9.6" stroke="#000" stroke-width="1"/></svg>';
+const at = (x, y) => `left:${x - BX}px;top:${y - BY}px`;
+
+/* CSS drop-shadow 문자열 → [dx, dy, std, rgb, alpha] (피그마 드롭 섀도우, 도형 뒤로는 비치지 않게) */
+function shadows(str) {
+  return [...str.matchAll(/drop-shadow\((\S+) (\S+) (\S+) rgba\(([^)]+)\)\)/g)].map(m => {
+    const c = m[4].split(',').map(x => x.trim());
+    return [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]), `rgb(${c[0]},${c[1]},${c[2]})`, c[3]];
+  });
+}
+
+/* 아이콘과 버튼: 피그마 '칩 버튼' 그대로 (모양, 채우기, 안쪽 1px 그라데이션 선, 이너 섀도우, 드롭 섀도우) */
+const BTN = {
+  b: { w: 66, h: 31, d: 'M3 0H63A3 3 0 0 1 66 3V28A3 3 0 0 1 63 31H3A3 3 0 0 1 0 28V3A3 3 0 0 1 3 0Z' },
+  s: { w: 66, h: 31, d: 'M6 0H60A6 6 0 0 1 66 6V25A6 6 0 0 1 60 31H6A6 6 0 0 1 0 25V6A6 6 0 0 1 6 0Z' },
+  e: { w: 66, h: 31, d: 'M15.5 0H50.5A15.5 15.5 0 0 1 50.5 31H15.5A15.5 15.5 0 0 1 15.5 0Z' },
+  o: { w: 64, h: 29, d: 'M5 0L59 0C59 2.761 61.239 5 64 5L64 24C61.239 24 59 26.239 59 29L5 29C5 26.239 2.761 24 0 24L0 5C2.761 5 5 2.761 5 0Z' },
+  c: { w: 64, h: 29, d: 'M5 0L59 0L64 5L64 24L59 29L5 29L0 24L0 5Z' }
+};
+const BTN_COL = { s: '#e43d3c' }; // 진실함 버튼 견본: 안 눌림 회색 → 눌림 빨강
+const BTN_SH = { b: 'rgb(24,24,24)', s: 'rgb(228,61,60)', e: 'rgb(248,147,19)', o: 'rgb(105,20,60)', c: 'rgb(59,74,198)' };
+function sampleBtn(v, p) {
+  const b = BTN[v], W = b.w, H = b.h, col = BTN_COL[v] || p.key;
+  return `<button type="button" class="sbtn" aria-pressed="false" aria-label="버튼 견본 눌러 보기" style="width:${W}px;height:${H}px;--bk:${p.key}">
+    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <defs>
+        <filter id="sb-ds" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${H + 40}"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="${BTN_SH[v]}" flood-opacity=".35"/></filter>
+        <filter id="sb-ib" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${H + 40}"><feGaussianBlur stdDeviation="1.5"/></filter>
+        <clipPath id="sb-in"><path d="${b.d}"/></clipPath>
+        <linearGradient id="sb-eg" x1="0" y1="0" x2="1" y2="1"><stop offset=".143" stop-color="#fff" stop-opacity=".35"/><stop offset=".393" stop-color="#fff" stop-opacity=".05"/><stop offset=".607" stop-color="#fff" stop-opacity=".05"/><stop offset=".857" stop-color="#fff" stop-opacity=".28"/></linearGradient>
+      </defs>
+      <path class="f" d="${b.d}" fill="${col}" filter="url(#sb-ds)"/>
+      <g clip-path="url(#sb-in)">
+        <path d="M-20 -20H${W + 20}V${H + 20}H-20Z ${b.d}" fill-rule="evenodd" fill="#fff" fill-opacity=".3" transform="translate(0 1)" filter="url(#sb-ib)"/>
+        <path class="eg" d="${b.d}" fill="none" stroke="url(#sb-eg)" stroke-width="2"/>
+        <path class="bd" d="${b.d}" fill="none" stroke="${p.key}" stroke-width="2.5"/>
+      </g>
+    </svg>
+    <b>버튼</b>
+  </button>`;
+}
+
+/* AI 마크: 형성 모션에서 변형까지 이어지는 움직이는 이미지 (말풍선을 열 때마다 처음부터) */
+const AIM = { b: [497.38, 552.88, 47.24], s: [495.07, 550.57, 51.85], e: [495.07, 550.57, 51.85], o: [494.83, 550.33, 52.34], c: [494.83, 550.33, 52.34] };
+function aiMark(v, p) {
+  const m = AIM[v];
+  if (reduce || !m) return `<div class="pc" style="${at(p.ai.x, p.ai.y)};width:${p.ai.w}px">${p.ai.svg}</div>`;
+  return `<img class="pc aim" alt="" draggable="false" src="assets/aimark/${v}.webp?r=${Date.now()}" style="${at(m[0], m[1])};width:${m[2]}px;height:${m[2]}px">`;
+}
+
+/* Aaker(1997) 브랜드 성격 척도 원문 */
+const AAKER_EN = {"진실함": "Sincerity", "활달함": "Excitement", "유능함": "Competence", "세련됨": "Sophistication", "강인함": "Ruggedness", "소탈한": "down-to-earth", "대담한": "daring", "신뢰할 수 있는": "reliable", "상류층을 연상시키는": "upper class", "야외 활동을 즐기는": "outdoorsy", "가족을 중시하는": "family-oriented", "유행에 맞는": "trendy", "근면한": "hard working", "화려한": "glamorous", "남성적인": "masculine", "작은 마을을 연상시키는": "small-town", "흥미진진한": "exciting", "안전한": "secure", "외관이 보기 좋은": "good looking", "미국 서부를 연상시키는": "Western", "정직한": "honest", "활기찬": "spirited", "지적인": "intelligent", "매력적인": "charming", "강인한": "tough", "진실한": "sincere", "멋진": "cool", "기술적인": "technical", "여성스러운": "feminine", "거친": "rugged", "있는 그대로인": "real", "젊은": "young", "기업적인": "corporate", "부드러운/매끄러운": "smooth", "건전한": "wholesome", "상상력이 풍부한": "imaginative", "성공적인": "successful", "고유한": "original", "독특한": "unique", "리더다운": "leader", "명랑한": "cheerful", "최신의": "up-to-date", "자신감 있는": "confident", "감상적인": "sentimental", "독립적인": "independent", "친근한": "friendly", "현대적인": "contemporary"};
+
+function renderBubble(v) {
+  const p = PANELS[v], y = p.y;
+  const shapeCls = v === 'o' ? 'p-o' : v === 'c' ? 'p-c' : '';
+  bubble.className = (open ? 'open ' : '') + shapeCls;
+  bubble.style.setProperty('--cr', CHIP_R[v]);
+  bubble.style.setProperty('--cg', p.glow);
+  bubble.style.setProperty('--cc', p.count);
+  bubble.style.setProperty('--k', p.key);
+  bubble.style.setProperty('--cpx', (v === 'o' || v === 'c') ? '10px' : '11px');
+  bubble.style.setProperty('--cpy', (v === 'o' || v === 'c') ? '3px' : '4px');
+  bubble.style.setProperty('--hk', (typeof BTN_COL !== 'undefined' && BTN_COL[v]) || p.key);
+  bubble.style.setProperty('--bg35', p.key + '59');
+  const chip = (t, n) => `<span class="chip hv">${t}${n != null ? `<em>${n}</em>` : ''}</span>`;
+  // Aaker 칩: 마우스를 올리면 성격 색으로 채워지며 Aaker(1997) 원문 단어로 바뀜
+  const akChip = (t, n) => {
+    const en = AAKER_EN[t];
+    if (!en) return chip(t, n);
+    const em = n != null ? `<em>${n}</em>` : '';
+    return `<span class="chip ak" tabindex="0" aria-label="${t} (${en}) ${n != null ? n + '명' : ''}"><span class="ko" aria-hidden="true">${t}${em}</span><span class="en" aria-hidden="true" lang="en">${en}${em}</span></span>`;
+  };
+  const aakerBody = p.aaker.length
+    ? `<div class="akrows" style="margin-top:6px">${p.aaker.map(a => akChip(a[0], a[1])).join('')}</div>`
+    : `<div class="note">${p.aakerNote}</div>`;
+  bubble.innerHTML = `
+    <div class="bg" style="clip-path:path('${p.bubble}');background:${p.bubbleFill};-webkit-backdrop-filter:blur(${p.blur}px);backdrop-filter:blur(${p.blur}px)"></div>
+    <svg class="deco" width="457" height="768" viewBox="0 0 457 768" aria-hidden="true">
+      <defs>
+        <mask id="bb-out" maskUnits="userSpaceOnUse" x="-120" y="-120" width="697" height="1008"><rect x="-120" y="-120" width="697" height="1008" fill="#fff"/><path d="${p.bubble}" fill="#000"/></mask>
+        <clipPath id="bb-in"><path d="${p.bubble}"/></clipPath>
+        ${shadows(p.shadow).map((d, i) => `<filter id="bb-ds${i}" filterUnits="userSpaceOnUse" x="-120" y="-120" width="697" height="1008"><feDropShadow dx="${d[0]}" dy="${d[1]}" stdDeviation="${d[2]}" flood-color="${d[3]}" flood-opacity="${d[4]}"/></filter>`).join('')}
+        <filter id="bb-ib" filterUnits="userSpaceOnUse" x="-120" y="-120" width="697" height="1008"><feGaussianBlur stdDeviation="4"/></filter>
+        <linearGradient id="bb-eg" x1="0" y1="0" x2="1" y2="1"><stop offset=".143" stop-color="#fff" stop-opacity=".35"/><stop offset=".393" stop-color="#fff" stop-opacity=".05"/><stop offset=".607" stop-color="#fff" stop-opacity=".05"/><stop offset=".857" stop-color="#fff" stop-opacity=".28"/></linearGradient>
+      </defs>
+      <g mask="url(#bb-out)">${shadows(p.shadow).map((d, i) => `<path d="${p.bubble}" fill="#000" filter="url(#bb-ds${i})"/>`).join('')}</g>
+      <g clip-path="url(#bb-in)"><path d="M-120 -120H577V888H-120Z ${p.bubble}" fill-rule="evenodd" fill="#fff" fill-opacity=".5" transform="translate(0 1)" filter="url(#bb-ib)"/><path d="${p.bubble}" fill="none" stroke="url(#bb-eg)" stroke-width="3"/></g>
+    </svg>
+    <h2 class="pc ttl" id="bubble-title">${p.title}</h2>
+    <button class="close" type="button" aria-label="설명 닫기">${X_ICON}</button>
+    <div class="pc" style="${at(382, y.aaker)}">
+      <div class="aak-h"><span class="lab">Aaker 척도</span><button class="info" type="button" aria-label="Aaker 척도 설명 보기" aria-expanded="false" aria-controls="tip"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5.4"/><line x1="6" y1="5.3" x2="6" y2="8.7"/><circle class="dot" cx="6" cy="3.5" r=".1"/></svg></button></div>
+      ${aakerBody}
+    </div>
+    <div class="tip" id="tip" role="tooltip" style="${at(455, y.aaker + 3)};--cr:${TIP_R[v]}">
+      <h4>${p.tip.title}</h4>
+      <p style="max-width:${p.tip.w}px">${p.tip.text.split('\n\n').map(par => par.split(' ').map(w => `<span class="w">${w}</span>`).join(' ')).join('<br><br>')}</p>
+      <button class="x" type="button" aria-label="설명 닫기">${X_SMALL}</button>
+    </div>
+    <div class="pc" style="${at(382, y.kw)}">
+      <div class="lab">성격 키워드</div>
+      <div class="chips" style="margin-top:5px">${p.kw.map(k => chip(k)).join('')}</div>
+    </div>
+    <div class="pc lab" style="${at(382, y.logo)}">로고</div>
+    <div class="pc" style="${at(p.logo.x, p.logo.y)};width:${p.logo.w}px">${p.logo.svg}</div>
+    <div class="pc cap" style="${at(p.logo.x + p.logo.w / 2, p.logo.capY)}">${p.logo.cap}</div>
+    ${aiMark(v, p)}
+    <div class="pc cap" style="${at(p.ai.capX, p.ai.capY)}">${p.ai.cap}</div>
+    <div class="pc lab" style="${at(382 + 162 + BTN[v].w, y.logo)}">색</div>
+    <div class="pc sw" style="${at(382 + 162 + BTN[v].w, y.logo + 31)}">${p.colors.map(c => `<div><span style="background:${c[0]}"></span>${c[0]}${c[1] ? `<small>${c[1]}</small>` : ''}</div>`).join('')}</div>
+    <div class="pc" style="${at(382, y.icons)}">
+      <div class="lab">아이콘과 버튼</div>
+      <div class="ib" style="margin-top:10px">${p.icons}${sampleBtn(v, p)}</div>
+      <div class="bcap">${p.btnCap}</div>
+    </div>
+    <div class="pc" style="${at(382, y.rows)}">${p.rows.map(r => `<div class="row"><span class="lab">${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>`;
+  const info = bubble.querySelector('.info'), tip = bubble.querySelector('.tip');
+  const setTip = on => { tip.classList.toggle('show', on); info.setAttribute('aria-expanded', String(on)); };
+  info.addEventListener('click', e => { e.stopPropagation(); setTip(!tip.classList.contains('show')); });
+  tip.querySelector('.x').addEventListener('click', e => { e.stopPropagation(); setTip(false); info.focus(); });
+  tip.addEventListener('click', e => e.stopPropagation());
+  bubble.querySelector('.close').addEventListener('click', () => setOpen(false));
+  centerBtnText();
+  layoutAaker();
+  if (document.fonts) Promise.all(['500 15px Pretendard', '400 13px Pretendard'].map(q => document.fonts.load(q))).then(() => { if (bubble.querySelector('.akrows')) layoutAaker(); }).catch(() => {});
+}
+
+/* Aaker 칩: 한 줄로 두고 가로로 스크롤. 칩 너비는 피그마 오토 레이아웃 결과값 그대로,
+   원문으로 바뀌면 넓어지며 뒤 칩을 밀어내고, 말풍선 끝에서는 스며들듯 사라짐 */
+const FIG_AK = {};
+/* 버튼 견본 글자: '버튼'(16px) 글자 모양(잉크) 높이 14px를 버튼 높이 안에 정확히 가운데로.
+   글꼴(Pretendard)은 사이트에 넣어 둔 같은 파일이라 잉크 위치가 기기마다 같음: 줄 상자 위에서 3.5px 아래에서 시작 */
+function centerBtnText() {
+  const btn = bubble.querySelector('.sbtn'); if (!btn) return;
+  const H = btn.offsetHeight || 31;
+  btn.style.setProperty('--ty', ((H - 14) / 2 - 3.5) + 'px');
+}
+
+function layoutAaker() {
+  const box = bubble.querySelector('.akrows'); if (!box) return;
+  const chips = [...box.querySelectorAll('.chip.ak')], ws = FIG_AK[ver] || [];
+  const px = (ver === 'o' || ver === 'c') ? 10 : 11;
+  // 붙어 있을 때 재기 (떼어 내면 너비가 0이 됨)
+  chips.forEach((c, i) => {
+    c.style.setProperty('--wk', (ws[i] || Math.ceil(c.querySelector('.ko').offsetWidth + px * 2)) + 'px');
+    c.style.setProperty('--we', Math.ceil(c.querySelector('.en').offsetWidth + px * 2) + 'px');
+  });
+  let row = box.querySelector('.akrow');
+  if (!row) {
+    row = document.createElement('div'); row.className = 'akrow';
+    chips.forEach(c => row.appendChild(c));
+    box.innerHTML = ''; box.appendChild(row);
+    const fade = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      row.style.setProperty('--fl', row.scrollLeft > 1 ? '24px' : '0px');
+      row.style.setProperty('--fr', row.scrollLeft < max - 1 ? '28px' : '0px');
+    };
+    row.addEventListener('scroll', fade, { passive: true });
+    row.addEventListener('transitionend', fade);
+    row.addEventListener('mouseover', () => requestAnimationFrame(fade));
+    // 마우스 휠(세로)도 가로로 넘기기
+    row.addEventListener('wheel', e => {
+      if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      row.scrollLeft += e.deltaY; e.preventDefault();
+    }, { passive: false });
+    // 끌어서 넘기기
+    let sx = 0, sl = 0, down = false;
+    row.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; down = true; sx = e.clientX; sl = row.scrollLeft; });
+    addEventListener('pointermove', e => { if (!down) return; const d = (e.clientX - sx) / SC(); if (Math.abs(d) > 3) row.classList.add('drag'); row.scrollLeft = sl - d; });
+    addEventListener('pointerup', () => { down = false; row.classList.remove('drag'); });
+    row._fade = fade;
+  }
+  requestAnimationFrame(() => row._fade && row._fade());
+}
+function SC() { const m = /scale\(([\d.]+)\)/.exec(stage.style.transform); return m ? parseFloat(m[1]) : 1; }
+
+bubble.addEventListener('click', e => { const sb = e.target.closest('.sbtn'); if (sb) sb.setAttribute('aria-pressed', String(sb.getAttribute('aria-pressed') !== 'true')); if (e.target.closest('.info,.tip')) return; const t = bubble.querySelector('.tip.show'); if (t) { t.classList.remove('show'); const i = bubble.querySelector('.info'); i && i.setAttribute('aria-expanded', 'false'); } });
+
+function setOpen(on, byKey) {
+  open = on;
+  bubble.classList.toggle('open', on);
+  device.classList.toggle('shift', on);
+  if (!on) { const t = bubble.querySelector('.tip'); if (t) t.classList.remove('show'); const b = document.querySelector(`.ver[data-v="${ver}"]`); if (b && byKey) b.focus({ preventScroll: true }); }
+}
+
+/* ---------- 프로토타입 ---------- */
+function hexRGB(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+
+function maskVideo(L, v) {
+  // 오프라인용: 마크 색과 투명도가 미리 입혀진 움직이는 WebP (영상 픽셀을 읽지 않아 파일로 열어도 작동)
+  const im = new Image(); im.alt = ''; im.draggable = false;
+  Object.assign(im.style, { position: 'absolute', left: v.x + 'px', top: v.y + 'px', width: v.s + 'px', height: v.s + 'px' });
+  L.appendChild(im);
+  let n = 0;
+  L._start = () => { im.src = v.anim + '?r=' + (++n) + '_' + Date.now(); };
+  L._stop = () => { im.removeAttribute('src'); };
+}
+
+function makeLayer(i) {
+  const s = DATA[ver][i];
+  const L = document.createElement('div');
+  L.className = 'layer';
+  const img = new Image(); img.src = s.img; img.alt = ''; img.draggable = false;
+  L.appendChild(img);
+  if (s.v) maskVideo(L, s.v);
+  s.h.forEach(h => {
+    const a = h.a.find(x => x.on === 'click'); if (!a) return;
+    const bt = document.createElement('button');
+    bt.className = 'hs'; bt.type = 'button'; bt.tabIndex = -1;
+    const [x, y, w, hh] = h.b;
+    Object.assign(bt.style, { left: x + 'px', top: y + 'px', width: Math.max(w, 1) + 'px', height: Math.max(hh, 1) + 'px' });
+    bt.addEventListener('click', e => { e.stopPropagation(); go(a.to, a.tr); });
+    L.appendChild(bt);
+  });
+  if (i === 12) {                             // 필터: 브랜드 목록을 왼쪽으로 밀면 다음 페이지
+    let sx = null, sy = 0;
+    L.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+    L.addEventListener('pointerup', e => {
+      if (sx === null) return; const k = SCALE_PX(), dx = (e.clientX - sx) / k, dy = (e.clientY - sy) / k; sx = null;
+      if (dx < -40 && Math.abs(dy) < Math.abs(dx)) { L._swiped = true; const a = swipeAction(); if (a) go(a.to, a.tr); }
+    });
+  }
+  L.addEventListener('click', () => {
+    if (L._swiped) { L._swiped = false; return; }
+    const fc = s.f.find(x => x.on === 'click');
+    if (fc) go(fc.to, fc.tr); else hint(L);
+  });
+  return L;
+}
+
+function swipeAction() {                     // 필터 페이지 번호(1/22)를 눌렀을 때와 같은 동작
+  const s = DATA[ver][cur]; if (!s) return null;
+  const h = s.h.find(h => { const [x, y, w, hh] = h.b; return 367 >= x && 367 <= x + w && 537 >= y && 537 <= y + hh; });
+  return h ? h.a.find(q => q.on === 'click') : null;
+}
+function SCALE_PX() { return vp.getBoundingClientRect().width / W; }
+
+function hint(L) {
+  L.classList.add('hint'); clearTimeout(hintT);
+  hintT = setTimeout(() => L.classList.remove('hint'), 450);
+}
+
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+let enteredAt = 0;
+function enter(i) {
+  cur = i; enteredAt = performance.now();
+  const s = DATA[ver][i];
+  if (layer._start) layer._start();
+  s.f.filter(x => x.on === 'timeout').forEach(t => timers.push(setTimeout(() => go(t.to, t.tr), t.ms)));
+}
+
+function go(to, tr, instant) {
+  if (busy || !DATA) return;
+  clearTimers();
+  const old = layer, nl = makeLayer(to);
+  const dur = (!tr || instant || reduce) ? 0 : tr.dur * 1000;
+  const ease = tr ? (EASE[tr.ez] || 'ease') : 'linear';
+  const done = () => { if (old) { old._stop && old._stop(); old.remove(); } nl.style.transform = ''; nl.style.opacity = ''; busy = false; enter(to); };
+  layer = nl;
+  if (!old || dur === 0) { vp.appendChild(nl); done(); return; }
+  busy = true;
+  const off = { L: [`translateX(${W}px)`, 'none'], R: [`translateX(${-W}px)`, 'none'], T: [`translateY(${H}px)`, 'none'], B: [`translateY(${-H}px)`, 'none'] };
+  const out = { R: `translateX(${W}px)`, L: `translateX(${-W}px)`, B: `translateY(${H}px)`, T: `translateY(${-H}px)` };
+  let anim;
+  if (tr.type === 'O') {
+    vp.insertBefore(nl, old);
+    anim = old.animate([{ transform: 'none' }, { transform: out[tr.dir] || out.B }], { duration: dur, easing: ease, fill: 'forwards' });
+  } else if (tr.type === 'I') {
+    vp.appendChild(nl);
+    const [a, b] = off[tr.dir] || off.T;
+    anim = nl.animate([{ transform: a }, { transform: b }], { duration: dur, easing: ease, fill: 'forwards' });
+  } else {
+    vp.appendChild(nl);
+    anim = nl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing: ease, fill: 'forwards' });
+  }
+  if (nl._start) nl._start();
+  anim.onfinish = () => { anim.cancel(); done(); };
+}
+
+
+function preload(v) { DATA[v].forEach(s => { const im = new Image(); im.src = s.img; }); }
+
+function setVer(v, fromHash) {
+  if (!PANELS[v]) return;
+  ver = v;
+  document.getElementById('bgfx').dataset.v = v; window.setBgVer && setBgVer(v);
+  document.querySelectorAll('.ver').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  renderBubble(v);
+  if (!fromHash) { try { history.replaceState(null, '', '#' + HASH[v]); } catch (e) {} }
+  startProto();
+}
+
+function startProto() {
+  if (!DATA) return;
+  busy = false; clearTimers();
+  if (layer) { layer._stop && layer._stop(); }
+  vp.textContent = ''; layer = null;
+  go(0, null, true);
+  preload(ver);
+}
+
+document.querySelectorAll('.ver').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.v;
+  if (v === ver) { setOpen(!open); return; }
+  setVer(v); setOpen(true);
+}));
+document.getElementById('restart').addEventListener('click', () => { startProto(); setOpen(true); });
+addEventListener('hashchange', () => { const v = fromHash(); if (v !== ver) setVer(v, true); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { const t = bubble.querySelector('.tip.show'); if (t) { t.classList.remove('show'); return; } if (open) setOpen(false, true); return; }
+  if (!DATA || cur < 0 || (e.keyCode !== 37 && e.keyCode !== 39)) return;
+  const k = DATA[ver][cur].f.find(x => x.on === 'key' && x.key === e.keyCode);
+  if (k) { e.preventDefault(); go(k.to, k.tr); }
+});
+function fromHash() {
+  const h = location.hash.slice(1);
+  return Object.keys(HASH).find(k => HASH[k] === h) || 'b';
+}
+
+
+/* ---------- 자동 재생: 30초 동안 아무 입력이 없으면 프로토타입을 스스로 넘겨 보여 줌 ----------
+   사용 영상과 같은 경로(피그마 프로토타입 연결)를 따라 화면을 누르고, 한 성격이 끝나면 다음 성격으로 넘어감.
+   마우스를 움직이거나 누르거나 키를 누르면 바로 멈추고, 그 화면에서 직접 이어서 볼 수 있음 */
+const DEMO_STEPS = {"b":[["w",1.2],["t",293,88],["t",67,178],["t",370,173],["s",330,365,150,365],["t",248,815],["t",287,620],["t",357,815],["t",29,92],["t",276,817],["t",201,609],["t",143,89],["t",71,399],["t",201,476],["t",367,741],["w",6],["t",179,742],["t",367,508],["t",367,508],["t",367,741],["w",6],["t",361,453]],"s":[["w",1.2],["t",293,88],["t",67,165],["t",370,173],["s",330,365,150,365],["t",248,815],["t",287,615],["t",357,815],["t",29,92],["t",276,817],["t",201,632],["t",143,86],["t",65,377],["t",201,476],["t",367,741],["w",1.5],["t",171,742],["t",367,508],["t",367,508],["t",367,741],["w",1.5],["t",361,455]],"e":[["w",1.2],["t",293,88],["t",67,165],["t",370,164],["s",330,365,150,365],["t",248,815],["t",287,585],["t",357,815],["t",29,92],["t",276,817],["t",201,619],["t",169,88],["t",201,407],["t",201,498],["t",367,740],["w",1.5],["t",147,742],["t",367,508],["t",367,508],["t",367,741],["w",1.5],["t",361,431]],"o":[["w",1.2],["t",293,88],["t",67,177],["t",370,164],["s",330,365,150,365],["t",248,815],["t",287,620],["t",357,815],["t",29,92],["t",276,817],["t",201,603],["t",143,88],["t",72,379],["t",201,482],["t",367,741],["w",1.5],["t",185,742],["t",367,508],["t",367,508],["t",367,741],["w",1.5],["t",361,447]],"c":[["w",1.2],["t",293,88],["t",47,180],["t",370,164],["s",330,365,150,365],["t",248,815],["t",287,615],["t",357,815],["t",29,92],["t",276,817],["t",201,612],["t",143,88],["t",72,408],["t",201,503],["t",367,741],["w",1.5],["t",145,742],["t",367,508],["t",367,508],["t",367,741],["w",1.5],["t",361,453]]};
+const DEMO_DWELL = {"7":2.2,"8":1.8,"10":2.0,"14":2.6,"15":1.8,"19":2.6};            // 화면 번호별 읽는 시간(초), 나머지는 1.6초
+const IDLE_MS = (parseFloat(new URLSearchParams(location.search).get('idle')) || 30) * 1000, ORDER = ['b', 's', 'e', 'o', 'c'];
+let demoOn = false, demoRun = 0, idleT = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tapMark = document.createElement('div'); tapMark.className = 'tapmark'; tapMark.setAttribute('aria-hidden', 'true');
+const demoTag = document.createElement('div'); demoTag.className = 'demotag'; demoTag.textContent = '자동 재생 중이에요. 아무 곳이나 누르면 멈춰요';
+document.getElementById('device').appendChild(demoTag);
+function hitAt(x, y) {                     // 그 좌표를 눌렀을 때 일어날 동작 (핫스팟, 없으면 화면 전체 클릭)
+  const s = DATA[ver][cur]; if (!s) return null;
+  for (let i = s.h.length - 1; i >= 0; i--) {
+    const h = s.h[i], [hx, hy, hw, hh] = h.b, a = h.a.find(q => q.on === 'click');
+    if (a && x >= hx && x <= hx + hw && y >= hy && y <= hy + hh) return a;
+  }
+  return s.f.find(q => q.on === 'click') || null;
+}
+async function waitIdle(run) { while (busy && run === demoRun) await sleep(60); }
+async function demoTap(run, x, y) {
+  await waitIdle(run); if (run !== demoRun) return;
+  if (cur === 1) {                          // 홈: AI 마크 애니메이션이 끝나는 순간에 바로 다음으로
+    const left = MARK_DUR[ver] * 1000 - (performance.now() - enteredAt) - 250;
+    if (left > 0) await sleep(left);
+  } else await sleep(((DEMO_DWELL[cur] || 1.6) - .45) * 1000);
+  if (run !== demoRun) return;
+  Object.assign(tapMark.style, { left: x + 'px', top: y + 'px' });
+  vp.appendChild(tapMark); tapMark.classList.remove('go'); void tapMark.offsetWidth; tapMark.classList.add('go');
+  await sleep(450); if (run !== demoRun) return;
+  const a = hitAt(x, y); if (a) go(a.to, a.tr);
+}
+const MARK_DUR = { b: 4.6, s: 4.6, e: 4.0, o: 5.0, c: 4.6 };   // 홈 AI 마크 애니메이션 길이(초)
+async function demoSwipe(run, x1, y1, x2, y2) {   // 필터: 브랜드 목록을 옆으로 넘겨 다음 페이지로
+  await waitIdle(run); if (run !== demoRun) return;
+  await sleep(((DEMO_DWELL[cur] || 1.6) - .45) * 1000); if (run !== demoRun) return;
+  tapMark.classList.remove('go', 'swipe'); Object.assign(tapMark.style, { left: x1 + 'px', top: y1 + 'px', transition: 'none' });
+  vp.appendChild(tapMark); void tapMark.offsetWidth;
+  tapMark.classList.add('swipe'); tapMark.style.transition = ''; Object.assign(tapMark.style, { left: x2 + 'px', top: y2 + 'px' });
+  await sleep(560); if (run !== demoRun) return;
+  const a = swipeAction(); if (a) go(a.to, a.tr);
+  await sleep(300); tapMark.classList.remove('swipe');
+}
+async function demoWait(run, sec) {
+  await waitIdle(run); const from = cur, t0 = performance.now();
+  if (!DATA[ver][cur] || !DATA[ver][cur].f.some(q => q.on === 'timeout')) return;   // 이미 넘어간 뒤면 기다리지 않음
+  while (run === demoRun && cur === from && performance.now() - t0 < sec * 1000 + 4000) await sleep(80);
+}
+async function demoLoop(run) {
+  let i = ORDER.indexOf(ver);
+  while (run === demoRun) {
+    if (ORDER[i] !== ver) setVer(ORDER[i]); else startProto();
+    setOpen(true);
+    await sleep(1200);
+    for (const st of DEMO_STEPS[ver]) {
+      if (run !== demoRun) return;
+      if (st[0] === 't') await demoTap(run, st[1], st[2]);
+      else if (st[0] === 's') await demoSwipe(run, st[1], st[2], st[3], st[4]);
+      else await demoWait(run, st[1]);
+    }
+    await waitIdle(run); await sleep(3000);
+    i = (i + 1) % ORDER.length;
+  }
+}
+function startDemo() {
+  if (demoOn || !DATA || reduce) return;
+  demoOn = true; document.body.classList.add('demo'); demoLoop(++demoRun);
+}
+function stopDemo() {
+  if (!demoOn) return;
+  demoOn = false; demoRun++; document.body.classList.remove('demo'); tapMark.remove();
+}
+function poke() { stopDemo(); clearTimeout(idleT); idleT = setTimeout(startDemo, IDLE_MS); }
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(t => addEventListener(t, poke, { passive: true, capture: true }));
+poke();
+
+ver = fromHash();
+document.querySelectorAll('.ver').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === ver)));
+renderBubble(ver);
+document.getElementById('bgfx').dataset.v = ver;
+Promise.resolve(window.GYEOL_DATA).then(d => {
+  DATA = d; startProto(); setOpen(true);
+  ['b', 's', 'e', 'o', 'c'].forEach(v => v !== ver && setTimeout(() => preload(v), 1500));
+}).catch(() => { vp.textContent = '프로토타입을 불러오지 못했어요. 새로고침해 주세요.'; vp.style.cssText += ';color:#fff;padding:40px;font-size:18px'; });
+}
+
+/* ---------- 움직이는 배경 + 모루 유리 ----------
+   캔버스에 큰 원형 그라데이션 네 개를 그리고, 모루 유리를 켜면 세로 골마다
+   뒤쪽 그림을 가로로 압축해 다시 그려 굴절처럼 보이게 함. 색만 바뀌고 시간은 계속 흐름. */
+(function () {
+  const host = document.getElementById('bgfx'), cv = host.querySelector('canvas'), ctx = cv.getContext('2d');
+  const src = document.createElement('canvas'), sctx = src.getContext('2d');
+  const chk = document.getElementById('reedChk');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const PAL = {
+    b: [[24,24,24,.16],[24,24,24,.11],[110,110,110,.20]],
+    s: [[94,94,94,.24],[94,94,94,.16],[150,150,150,.28]],
+    e: [[248,147,19,.14],[248,147,19,.08],[252,196,120,.22]],
+    o: [[105,20,60,.095],[105,20,60,.06],[190,120,150,.145]],
+    c: [[55,75,205,.095],[55,75,205,.06],[140,155,235,.16]]
+  };
+  const KEY = { b: '#181818', s: '#5e5e5e', e: '#f89313', o: '#69143c', c: '#374bcd' };
+  // [중심x(vmax 또는 W기준), 중심y, 반지름(vmax), 색번호, 주기(s), 키프레임 [dx(vw),dy(vh),배율]]
+  const BLOBS = [
+    { cx: (W, H, m) => 18 * m, cy: (W, H, m) => 10 * m, r: 40, c: 0, d: 46, k: [[0,0,1],[22,14,1.12],[8,30,.92]] },
+    { cx: (W, H, m) => W - 15 * m, cy: (W, H, m) => H - 7 * m, r: 35, c: 0, d: 58, k: [[0,0,1],[-26,-10,.9],[-12,-30,1.1]] },
+    { cx: (W, H, m) => .30 * W + 30 * m, cy: (W, H, m) => .20 * H + 30 * m, r: 30, c: 2, d: 52, k: [[0,0,.9],[-18,16,1.15],[14,-14,1]] },
+    { cx: (W, H, m) => 17.5 * m, cy: (W, H, m) => H - 2.5 * m, r: 27.5, c: 1, d: 64, k: [[0,0,1.05],[30,-6,.9],[48,-24,1.1]] }
+  ];
+  const ease = t => { // CSS ease-in-out
+    let lo = 0, hi = 1, x = t; for (let i = 0; i < 20; i++) { const u = (lo + hi) / 2, bx = 3*(1-u)*(1-u)*u*.42 + 3*(1-u)*u*u*.58 + u*u*u; if (bx < t) lo = u; else hi = u; x = u; }
+    return 3*(1-x)*(1-x)*x*0 + 3*(1-x)*x*x*1 + x*x*x;
+  };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  let cur = PAL.b.map(c => c.slice()), from = cur, to = PAL.b, tc = 1, tcStart = 0;
+  let reed = true;
+  try { const v = localStorage.getItem('gyeol-reed'); if (v === '0') reed = false; } catch (e) {}
+  chk.checked = reed; host.classList.toggle('reeded', reed);
+  chk.addEventListener('change', () => { reed = chk.checked; host.classList.toggle('reeded', reed); try { localStorage.setItem('gyeol-reed', reed ? '1' : '0'); } catch (e) {} draw(performance.now(), true); });
+
+  window.setBgVer = v => {
+    if (!PAL[v]) return;
+    from = cur.map(c => c.slice()); to = PAL[v]; tcStart = performance.now(); tc = 0;
+    document.getElementById('reedSw').style.setProperty('--swk', KEY[v]);
+  };
+
+  { const v0 = host.dataset.v || 'b'; setBgVer(v0); cur = PAL[v0].map(c => c.slice()); tc = 1; }
+
+  const R = .5; // 캔버스 해상도 (흐린 그림이라 절반이면 충분)
+  let W = 0, H = 0, cw = 0, ch = 0, rib = 0;
+  function size() {
+    W = innerWidth; H = innerHeight;
+    cw = Math.max(2, Math.round(W * R)); ch = Math.max(2, Math.round(H * R));
+    cv.width = src.width = cw; cv.height = src.height = ch;
+    const ribCss = Math.max(34, Math.round(64 * Math.min(W / 1920, H / 1080)));
+    rib = ribCss * R;
+    host.style.setProperty('--rw', ribCss + 'px');
+  }
+  size(); addEventListener('resize', () => { size(); draw(performance.now(), true); });
+
+  function paint(g, t) {
+    const m = Math.max(W, H) / 100 * R, Wc = cw, Hc = ch;
+    g.clearRect(0, 0, Wc, Hc);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, Wc, Hc);
+    for (const b of BLOBS) {
+      let p = (t / 1000) / b.d, cyc = Math.floor(p), f = p - cyc; if (cyc % 2) f = 1 - f; // alternate
+      const seg = f < .5 ? 0 : 1, lt = ease(f < .5 ? f * 2 : (f - .5) * 2);
+      const A = b.k[seg], B = b.k[seg + 1];
+      const dx = lerp(A[0], B[0], lt) * Wc / 100, dy = lerp(A[1], B[1], lt) * Hc / 100, sc = lerp(A[2], B[2], lt);
+      const x = b.cx(Wc, Hc, m) + dx, y = b.cy(Wc, Hc, m) + dy, r = b.r * m * sc;
+      const c = cur[b.c], gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${c[3]})`);
+      gr.addColorStop(1, `rgba(${c[0]|0},${c[1]|0},${c[2]|0},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, Wc, Hc);
+    }
+  }
+
+  let last = 0;
+  function draw(now, force) {
+    if (!force && now - last < 33) return; last = now;
+    if (tc < 1) { tc = Math.min(1, (now - tcStart) / 1600); const e = ease(tc); cur = from.map((c, i) => c.map((x, j) => lerp(x, to[i][j], e))); }
+    const t = RM ? 0 : now;
+    if (!reed) { paint(ctx, t); return; }
+    paint(sctx, t);
+    ctx.clearRect(0, 0, cw, ch);
+    // 가로 골: 줄마다 위아래로 부드럽게 밀어 렌즈처럼 살짝 늘이고 줄임 (끊김 없이)
+    const A = rib * .1, k = Math.PI * 2 / rib;
+    for (let y = 0; y < ch; y++) {
+      const sy = Math.max(0, Math.min(ch - 1, y + A * Math.sin(k * y)));
+      ctx.drawImage(src, 0, sy, cw, 1, 0, y, cw, 1);
+    }
+  }
+  (function loop(now) { draw(now); requestAnimationFrame(loop); })(performance.now());
+})();
+
+/* ---------- 성격 버튼 장식: 피그마 값 그대로 (안쪽 1.25 그라데이션 선, 이너 섀도우 2개, 드롭 섀도우 2개) ---------- */
+(function () {
+  const P = {
+    b: 'M3 0H250A3 3 0 0 1 253 3V55A3 3 0 0 1 250 58H3A3 3 0 0 1 0 55V3A3 3 0 0 1 3 0Z',
+    s: 'M10 0H243A10 10 0 0 1 253 10V48A10 10 0 0 1 243 58H10A10 10 0 0 1 0 48V10A10 10 0 0 1 10 0Z',
+    e: 'M29 0H224A29 29 0 0 1 224 58H29A29 29 0 0 1 29 0Z',
+    o: 'M9.501 0L244.302 0C244.302 4.97 248.376 9 253.402 9L253 49C247.975 49 243.901 53.03 243.901 58L9.099 58C9.099 53.03 5.025 49 0 49L0.402 9C5.427 9 9.501 4.97 9.501 0Z',
+    c: 'M7.583 0L245.417 0L253 7.138L253 50.862L245.417 58L7.583 58L0 50.862L0 7.138Z'
+  };
+  const K = { b: '24,24,24', s: '94,94,94', e: '248,147,19', o: '105,20,60', c: '59,74,198' };
+  const G = { b: .20, s: .35, e: .40, o: .38, c: .38 };
+  const R = 'M-60 -60H313V118H-60Z ';
+  document.querySelectorAll('.ver').forEach(btn => {
+    const v = btn.dataset.v, d = P[v], k = K[v], id = 'vd' + v;
+    const U = 'filterUnits="userSpaceOnUse" x="-60" y="-60" width="373" height="178"';
+    const ds = (n, dy, sd, a) => `<filter id="${id}${n}" ${U}><feDropShadow dx="0" dy="${dy}" stdDeviation="${sd}" flood-color="rgb(${k})" flood-opacity="${a}"/></filter>`;
+    let svg = `<svg class="deco" width="253" height="58" viewBox="0 0 253 58" aria-hidden="true"><defs>
+      <mask id="${id}m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="373" height="178"><rect x="-60" y="-60" width="373" height="178" fill="#fff"/><path d="${d}" fill="#000"/></mask>
+      <clipPath id="${id}c"><path d="${d}"/></clipPath>
+      ${ds('g', 0, 8, G[v])}<filter id="${id}k" ${U}><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".06"/></filter>
+      ${ds('h', 0, 9, .45)}${ds('j', 4, 5, .25)}
+      <filter id="${id}b1" ${U}><feGaussianBlur stdDeviation=".75"/></filter><filter id="${id}b2" ${U}><feGaussianBlur stdDeviation="2"/></filter>
+      <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset=".143" stop-color="#fff" stop-opacity=".95"/><stop offset=".393" stop-color="#fff" stop-opacity=".15"/><stop offset=".607" stop-color="#fff" stop-opacity=".1"/><stop offset=".857" stop-color="#fff" stop-opacity=".7"/></linearGradient>
+    </defs>
+    <g mask="url(#${id}m)">
+      <g class="off"><path d="${d}" filter="url(#${id}g)"/><path d="${d}" filter="url(#${id}k)"/></g>
+      <g class="on"><path d="${d}" filter="url(#${id}h)"/><path d="${d}" filter="url(#${id}j)"/></g>
+      <path class="ring" d="${d}" fill="none" stroke="rgb(${k})" stroke-width="6" stroke-linejoin="round"/>
+    </g>
+    <g clip-path="url(#${id}c)">
+      <g class="off"><path d="${R}${d}" fill-rule="evenodd" fill="#fff" transform="translate(0 1)" filter="url(#${id}b1)"/><path d="${R}${d}" fill-rule="evenodd" fill="rgb(${k})" fill-opacity=".14" transform="translate(0 -1)" filter="url(#${id}b2)"/></g>
+      <g class="on"><path d="${R}${d}" fill-rule="evenodd" fill="#fff" fill-opacity=".9" transform="translate(0 1)" filter="url(#${id}b1)"/><path d="${R}${d}" fill-rule="evenodd" fill="#fff" fill-opacity=".35" transform="translate(0 -1)" filter="url(#${id}b1)"/></g>
+      <path d="${d}" fill="none" stroke="url(#${id}s)" stroke-width="2.5"/>
+    </g></svg>`;
+    const sh = btn.querySelector('.shape');
+    if (v === 'o' || v === 'c') {
+      // 오목/사선 모서리: 배경 흐림을 도형으로 잘라 내면 일부 브라우저(맥 GPU 합성)에서 사각형 테두리와 가장자리 띠가 생김.
+      // 그래서 면 색은 SVG로 정확한 모양에 칠하고, 흐림은 모서리를 피한 가로/세로 띠 두 개에만 줌 (잘라 내기 없음)
+      const cx = v === 'o' ? 10 : 8, cy = v === 'o' ? 9 : 7.5;
+      sh.className = 'shape blur2';
+      sh.innerHTML = `<i style="left:0;right:0;top:${cy}px;bottom:${cy}px"></i><i style="left:${cx}px;right:${cx}px;top:0;bottom:0"></i>`;
+      svg = svg.replace('<g mask=', `<path class="fill" d="${d}"/><g mask=`);
+    }
+    sh.insertAdjacentHTML('afterend', svg);
+  });
+})();
+</script>
+</body>
+</html>
